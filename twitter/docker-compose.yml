@@ -1,4 +1,29 @@
 services:
+  jwt-keys:
+    image: eclipse-temurin:17-jre
+    restart: "no"
+    volumes:
+      - jwt-private:/jwt-private
+      - jwt-public:/jwt-public
+      - ./.keys:/legacy-keys:ro
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        if [ ! -s /jwt-private/jwt-private.pem ]; then
+          if [ -f /legacy-keys/jwt-private.pem ]; then
+            cp /legacy-keys/jwt-private.pem /jwt-private/key.tmp
+          else
+            openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out /jwt-private/key.tmp
+          fi
+          openssl pkey -in /jwt-private/key.tmp -check -noout
+          chmod 600 /jwt-private/key.tmp
+          mv /jwt-private/key.tmp /jwt-private/jwt-private.pem
+        fi
+        openssl pkey -in /jwt-private/jwt-private.pem -pubout -out /jwt-public/key.tmp
+        chmod 644 /jwt-public/key.tmp
+        mv /jwt-public/key.tmp /jwt-public/jwt-public.pem
   users-db:
     image: postgres:17-alpine
     environment:
@@ -28,9 +53,11 @@ services:
   users-service:
     build: ./users-service
     volumes:
-      - ./.keys/jwt-private.pem:/app/.keys/jwt-private.pem:ro
-      - ./.keys/jwt-public.pem:/app/.keys/jwt-public.pem:ro
+      - jwt-private:/jwt-private:ro
+      - jwt-public:/jwt-public:ro
     environment:
+      JWT_PRIVATE_KEY: file:/jwt-private/jwt-private.pem
+      JWT_PUBLIC_KEY: file:/jwt-public/jwt-public.pem
       DB_URL: jdbc:postgresql://users-db:5432/users_db
       DB_USER: ${DB_USER:?Set DB_USER in .env}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
@@ -38,13 +65,16 @@ services:
     ports:
       - "8081:8081"
     depends_on:
+      jwt-keys:
+        condition: service_completed_successfully
       users-db:
         condition: service_healthy
   messages-service:
     build: ./messages-service
     volumes:
-      - ./.keys/jwt-public.pem:/app/.keys/jwt-public.pem:ro
+      - jwt-public:/jwt-public:ro
     environment:
+      JWT_PUBLIC_KEY: file:/jwt-public/jwt-public.pem
       DB_URL: jdbc:postgresql://messages-db:5432/messages_db
       DB_USER: ${DB_USER:?Set DB_USER in .env}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
@@ -53,6 +83,8 @@ services:
     ports:
       - "8082:8082"
     depends_on:
+      jwt-keys:
+        condition: service_completed_successfully
       messages-db:
         condition: service_healthy
       users-service:
@@ -60,3 +92,5 @@ services:
 volumes:
   users-data:
   messages-data:
+  jwt-private:
+  jwt-public:
