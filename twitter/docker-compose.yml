@@ -1,0 +1,62 @@
+services:
+  users-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: users_db
+      POSTGRES_USER: ${DB_USER:?Set DB_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - users-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:?Set DB_USER in .env} -d users_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  messages-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: messages_db
+      POSTGRES_USER: ${DB_USER:?Set DB_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - messages-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:?Set DB_USER in .env} -d messages_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  users-service:
+    build: ./users-service
+    volumes:
+      - ./.keys/jwt-private.pem:/app/.keys/jwt-private.pem:ro
+      - ./.keys/jwt-public.pem:/app/.keys/jwt-public.pem:ro
+    environment:
+      DB_URL: jdbc:postgresql://users-db:5432/users_db
+      DB_USER: ${DB_USER:?Set DB_USER in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Set SERVICE_TOKEN in .env}
+    ports:
+      - "8081:8081"
+    depends_on:
+      users-db:
+        condition: service_healthy
+  messages-service:
+    build: ./messages-service
+    volumes:
+      - ./.keys/jwt-public.pem:/app/.keys/jwt-public.pem:ro
+    environment:
+      DB_URL: jdbc:postgresql://messages-db:5432/messages_db
+      DB_USER: ${DB_USER:?Set DB_USER in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Set SERVICE_TOKEN in .env}
+      USERS_BASE_URL: http://users-service:8081
+    ports:
+      - "8082:8082"
+    depends_on:
+      messages-db:
+        condition: service_healthy
+      users-service:
+        condition: service_started
+volumes:
+  users-data:
+  messages-data:
