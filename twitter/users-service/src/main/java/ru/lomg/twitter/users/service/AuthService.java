@@ -83,7 +83,7 @@ public class AuthService {
         return authResponse(user);
     }
 
-    private Authentication authResponse(UserEntity user) {
+    Authentication authResponse(UserEntity user) {
         List<String> assignedRoles = userRoles.findRoleNamesByUserId(user.getId());
         var profile = new PrivateProfile(user.getId(), user.getFirstName(), user.getLastName(),
                 user.getEmail(), user.getPhoneNumber(), user.getCreatedAt(), assignedRoles);

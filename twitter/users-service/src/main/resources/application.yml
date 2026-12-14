@@ -16,3 +16,8 @@ app:
   jwt-public-key: ${JWT_PUBLIC_KEY:file:./.keys/jwt-public.pem}
   jwt-private-key: ${JWT_PRIVATE_KEY:file:./.keys/jwt-private.pem}
   service-token: ${SERVICE_TOKEN}
+  github:
+    enabled: ${GITHUB_OAUTH_ENABLED:false}
+    client-id: ${GITHUB_CLIENT_ID:}
+    client-secret: ${GITHUB_CLIENT_SECRET:}
+    redirect-uri: ${GITHUB_REDIRECT_URI:http://localhost:8081/login/oauth2/code/github}

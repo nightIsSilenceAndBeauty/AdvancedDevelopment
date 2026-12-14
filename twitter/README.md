@@ -80,6 +80,32 @@ ON CONFLICT DO NOTHING;
 
 Администратор выдаёт другим аккаунтам роли `producer` и `subscriber` через `POST /api/v1/users/{id}/roles`, например с телом `{"role":"producer"}`.
 
+## Вход через GitHub
+
+Зарегистрируйте GitHub OAuth App и укажите callback URL
+`http://localhost:8081/login/oauth2/code/github`. Установите
+`GITHUB_OAUTH_ENABLED=true`, `GITHUB_CLIENT_ID` и `GITHUB_CLIENT_SECRET` в
+`.env`. Для другого адреса обновите `GITHUB_REDIRECT_URI` и callback в GitHub.
+
+Для первой привязки получите JWT через вход по паролю. Откройте
+`http://localhost:8081/api/v1/users/1` в браузере и выполните в консоли
+этой вкладки, подставив JWT:
+
+```javascript
+const response = await fetch('/api/v1/auth/github/link', {
+  method: 'POST',
+  headers: { Authorization: 'Bearer <JWT>' },
+});
+if (!response.ok) throw new Error(await response.text());
+location.assign((await response.json()).authorization_url);
+```
+
+После подтверждения callback вернёт JSON с локальным профилем и JWT. Для следующих входов откройте
+`http://localhost:8081/oauth2/authorization/github`.
+
+Новые локальные аккаунты по-прежнему создаются через регистрацию.
+GitHub может быть привязан к одному локальному аккаунту.
+
 ## Users Service
 
 | Метод и путь | Кто может вызвать | Условия |
