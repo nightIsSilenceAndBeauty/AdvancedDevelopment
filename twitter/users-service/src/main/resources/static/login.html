@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вход в Twitter Backend</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+      background: #10191e; color: #eef4f3; font: 1rem system-ui, sans-serif; }
+    main { width: min(100% - 2rem, 26rem); padding: 2rem; background: #1b2930;
+      border: 1px solid #40565e; border-radius: 1rem; }
+    h1 { margin-top: 0; }
+    form, label { display: grid; gap: .55rem; }
+    form { gap: 1rem; }
+    input, button { width: 100%; padding: .75rem; border-radius: .45rem; font: inherit; }
+    input { background: #10191e; color: inherit; border: 1px solid #7a8d91; }
+    button { border: 0; background: #a7e8d1; color: #102924; font-weight: 650; cursor: pointer; }
+    button:disabled { opacity: .7; cursor: wait; }
+    a { color: #a7e8d1; }
+    #status { min-height: 1.5rem; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Вход</h1>
+    <form id="login">
+      <label>Email <input type="email" name="email" autocomplete="username" required></label>
+      <label>Пароль <input type="password" name="password" autocomplete="current-password" required></label>
+      <button type="submit">Войти</button>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+    <button id="logout" type="button" hidden>Выйти</button>
+    <p><a id="github" href="/oauth2/authorization/github" hidden>Войти через GitHub</a></p>
+  </main>
+  <script>
+    const form = document.querySelector('#login');
+    const status = document.querySelector('#status');
+    const logout = document.querySelector('#logout');
+    const submit = form.querySelector('button');
+    if (new URLSearchParams(location.search).get('github') === 'true') {
+      document.querySelector('#github').hidden = false;
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      submit.disabled = true;
+      status.textContent = '';
+      try {
+        const response = await fetch('/api/v1/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(new FormData(form))),
+          cache: 'no-store'
+        });
+        if (response.status === 401) {
+          status.textContent = 'Неверный email или пароль.';
+          return;
+        }
+        if (!response.ok) throw new Error('Login failed');
+        const { user, token } = await response.json();
+        const profile = await fetch('/api/v1/users/me', {
+          headers: { Authorization: 'Bearer ' + token },
+          cache: 'no-store'
+        });
+        if (!profile.ok) throw new Error('Profile lookup failed');
+        form.reset();
+        form.hidden = true;
+        logout.hidden = false;
+        status.textContent = 'Вы вошли как ' + user.first_name + ' ' + user.last_name + '.';
+      } catch {
+        status.textContent = 'Не удалось войти. Попробуйте ещё раз.';
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    logout.addEventListener('click', () => location.reload());
+  </script>
+</body>
+</html>

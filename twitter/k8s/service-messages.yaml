@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: messages
+  namespace: twitter
+spec:
+  selector:
+    app: messages
+  ports:
+    - name: http
+      port: 8082
+      targetPort: 8082

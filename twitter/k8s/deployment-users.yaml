@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: users
+  namespace: twitter
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: users
+  template:
+    metadata:
+      labels:
+        app: users
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: users
+          image: twitter-users:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8081
+          envFrom:
+            - secretRef:
+                name: database
+            - secretRef:
+                name: service-auth
+            - secretRef:
+                name: github-oauth
+                optional: true
+          env:
+            - name: DB_URL
+              value: jdbc:postgresql://postgres-users:5432/users_db
+            - name: JWT_PUBLIC_KEY
+              value: file:/keys/public/jwt-public.pem
+            - name: JWT_PRIVATE_KEY
+              value: file:/keys/private/jwt-private.pem
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 750m
+              memory: 640Mi
+          readinessProbe:
+            tcpSocket:
+              port: 8081
+            periodSeconds: 3
+          startupProbe:
+            tcpSocket:
+              port: 8081
+            periodSeconds: 3
+            failureThreshold: 40
+          volumeMounts:
+            - name: jwt-public
+              mountPath: /keys/public
+              readOnly: true
+            - name: jwt-private
+              mountPath: /keys/private
+              readOnly: true
+      volumes:
+        - name: jwt-public
+          secret:
+            secretName: jwt-public
+        - name: jwt-private
+          secret:
+            secretName: jwt-private
+            defaultMode: 0400

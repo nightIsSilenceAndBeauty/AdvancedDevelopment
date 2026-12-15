@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: messages
+  namespace: twitter
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: messages
+  template:
+    metadata:
+      labels:
+        app: messages
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: messages
+          image: twitter-messages:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8082
+          envFrom:
+            - secretRef:
+                name: database
+            - secretRef:
+                name: service-auth
+          env:
+            - name: DB_URL
+              value: jdbc:postgresql://postgres-messages:5432/messages_db
+            - name: JWT_PUBLIC_KEY
+              value: file:/keys/public/jwt-public.pem
+            - name: USERS_BASE_URL
+              value: http://users:8081
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 750m
+              memory: 640Mi
+          readinessProbe:
+            tcpSocket:
+              port: 8082
+            periodSeconds: 3
+          startupProbe:
+            tcpSocket:
+              port: 8082
+            periodSeconds: 3
+            failureThreshold: 40
+          volumeMounts:
+            - name: jwt-public
+              mountPath: /keys/public
+              readOnly: true
+      volumes:
+        - name: jwt-public
+          secret:
+            secretName: jwt-public
